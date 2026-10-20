@@ -107,15 +107,21 @@ function cartridgeDiagram(cal, dim, targetW) {
   const grooveHeightVal = c.rim_type !== 'Rimmed' ? Math.max(2.5 * scale, 7) : 0;
   const yBaseBottom = c.rim_type !== 'Rimmed' ? (yRimTop - grooveHeightVal) : yRimTop;
   const rimLabel = c.rim_type === 'Rimmed' ? tr('Ø R1 (Bourr.)', 'Ø R1 (Rim)') : tr('Ø R1 (Culot)', 'Ø R1 (Rim)');
-  let yShoulderBottomVal = yRimBottom;
+  let yShoulderBottomVal = yRimBottom, yNeckBase = yCaseMouth;
   if (isBottleneck) {
     const neckLen = Math.min(bulletDia * 0.9 * scale, hCase * 0.28);
     const yShoulderTop = yCaseMouth + neckLen, shoulderLen = Math.min(2.2 * scale, hCase * 0.08);
     yShoulderBottomVal = yShoulderTop + shoulderLen;
+    yNeckBase = yShoulderTop;
   }
+  // Collet : la base donne H1 (pied du collet) pour un étui à épaulement — c'est la cote que
+  // CIP/check_dims.py confronte — et H2 (bouche) pour un étui droit, dont la fiche ne porte
+  // que H2. L'étiquette « H2 » partout mentait sur 26 fiches C.I.P. où le collet est conique
+  // (7,5 × 55 : 8,68 affiché pour 8,58), relevé le 2026-10-20.
+  const neckLabel = isBottleneck ? tr('Ø H1 (Collet)', 'Ø H1 (Neck)') : tr('Ø H2 (Collet)', 'Ø H2 (Neck)');
   const leftAnns = [
     { label: tr('Ø G1 (Balle)', 'Ø G1 (Bullet)'), val: c.bullet_diameter_mm, measY: yCaseMouth - hBullet * 0.1, r: rBullet },
-    { label: tr('Ø H2 (Collet)', 'Ø H2 (Neck)'), val: c.neck_diameter_mm, measY: yCaseMouth, r: rNeck }
+    { label: neckLabel, val: c.neck_diameter_mm, measY: yNeckBase, r: rNeck }
   ];
   if (isBottleneck && c.shoulder_diameter_mm) leftAnns.push({ label: tr('Ø P2 (Épaul.)', 'Ø P2 (Should.)'), val: c.shoulder_diameter_mm, measY: yShoulderBottomVal, r: rShoulder });
   leftAnns.push({ label: 'Ø P1 (Base)', val: c.base_diameter_mm, measY: yBaseBottom, r: rBase },
