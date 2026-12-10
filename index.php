@@ -124,7 +124,8 @@ la pression réelle peut monter plus vite que celle affichée (pente médiane d'
 carabine&nbsp;: 2,8 chez Reload Swiss, 2,35 chez Hodgdon, contre 2,2 ici)&nbsp;: au-delà du maximum publié,
 l'écart peut se creuser.
 <strong>Ni votre vitesse mesurée ni l'ancrage sur votre échelle ne corrigent la pression&nbsp;:</strong> vitesse et pression sortent de
-<em>deux</em> efficacités distinctes, et le chronographe n'en contraint qu'une. Vérifiez toujours dans
+<em>deux</em> efficacités distinctes, et le chronographe n'en contraint qu'une. Une vitesse au-dessus de la
+prévision, au-delà de l'écart habituel du modèle, déclenche en revanche une alerte de surpression possible. Vérifiez toujours dans
 les données officielles du fabricant.
 <a href="/wiki/doku.php?id=technique:balistique_interieure_validation">Validation &amp; limites &rarr;</a>
 &middot; <a href="/wiki/doku.php?id=technique:donnees_balistiques">produire vos données &rarr;</a>
@@ -144,7 +145,8 @@ charge to the next, real pressure can rise faster than the displayed one (median
 ladder: 2.8 at Reload Swiss, 2.35 at Hodgdon, against 2.2 here): beyond the published maximum, the gap can
 widen.
 <strong>Neither your measured velocity nor anchoring on your ladder corrects the pressure:</strong> velocity and pressure come from
-<em>two</em> distinct efficiencies, and your chronograph constrains only one of them. Always check
+<em>two</em> distinct efficiencies, and your chronograph constrains only one of them. A velocity above the
+prediction, beyond the model's usual error, does however raise a possible-overpressure alert. Always check
 against the manufacturer's official load data.
 <a href="/wiki/doku.php?id=technique:balistique_interieure_validation">Validation &amp; limits &rarr;</a>
 &middot; <a href="/wiki/doku.php?id=technique:donnees_balistiques">producing your own data &rarr;</a> <small>(in French)</small>
@@ -624,12 +626,13 @@ function predict(cart,pw,m_gr,C_gr,bbl,an,opt){
   // celle de 21 °C. La pression, prédite, est corrigée depuis 21 °C dans tous les cas ; la vitesse depuis la
   // température où elle vaut : 21 °C (prédite), celle de l'échelle (ancrage carabine, gardée depuis le 2026-12-10 :
   // elle était prise à 21 °C), aucune correction pour une vitesse mesurée.
-  let tempApplied=false, tempV=false;
+  let tempApplied=false, tempV=false, vPredT=vPred;    // vPredT : vitesse prédite à la température saisie (alerte de surpression)
   if(isFinite(opt.Tc) && opt.Tc!==21){
-    Pmax*=Math.pow(VelocityModel.tempCorrect(vPred,opt.Tc-21)/vPred,kTempP(loi,cart.type)); tempApplied=true;
+    vPredT=VelocityModel.tempCorrect(vPred,opt.Tc-21);
+    Pmax*=Math.pow(vPredT/vPred,kTempP(loi,cart.type)); tempApplied=true;
   }
   if(T0v!=null && isFinite(opt.Tc) && opt.Tc!==T0v){ vUser=VelocityModel.tempCorrect(vUser,opt.Tc-T0v); tempV=true; }
-  return {v0:vUser,vRef,Pmax,eta_p,fill,pct:cart.pmax_cip_bar?Pmax/cart.pmax_cip_bar*100:null,mode,base,tempApplied,tempV,T0v,deuxPentes,plancherAncres,plafondLimite,froidMax,froidRel,loi,win:(deuxPentes||plafondLimite)?win:null};
+  return {v0:vUser,vRef,vPred:vPredT,Pmax,eta_p,fill,pct:cart.pmax_cip_bar?Pmax/cart.pmax_cip_bar*100:null,mode,base,tempApplied,tempV,T0v,deuxPentes,plancherAncres,plafondLimite,froidMax,froidRel,loi,win:(deuxPentes||plafondLimite)?win:null};
 }
 // --- unité de masse du ladder (gr <-> g) ---
 const ladToGr=(v)=> LADUNIT==='g' ? v/GR_G : v;           // saisie (LADUNIT) -> grains
@@ -889,6 +892,22 @@ function calc(){
     if(fill>125){al.push(T(`Surremplissage : taux <strong>${fill.toFixed(0)} %</strong>`,`Overfilled case: load density <strong>${fill.toFixed(0)}%</strong>`));lvl='danger';}
     else if(fill>105){al.push(T(`Charge comprimée (${fill.toFixed(0)} %)`,`Compressed charge (${fill.toFixed(0)}%)`));if(lvl!=='danger')lvl='warn';}
     else if(fill<55){al.push(T(`Charge très faible (${fill.toFixed(0)} %)`,`Very low load density (${fill.toFixed(0)}%)`));if(lvl!=='danger')lvl='warn';}
+  }
+  // Vitesse de l'utilisateur au-dessus de la prévision (2026-12-10). Elle ne corrige pas la pression (§ principe de la
+  // page), mais c'est un signe classique de surpression : alerte dès que l'écart dépasse l'écart quadratique de la
+  // vitesse prévue sur ce chemin (ancre fabricant ~3 %, à froid ~7 %, énergie générique 6 % carabine / 11 % poing).
+  // Ordre de grandeur de la pression sous l'hypothèse que la charge agit plus fort : P ∝ v^kTempP, la même que pour la
+  // température. Rouge si cet ordre de grandeur dépasse la limite, orange sinon.
+  if((r.mode==='mesure'||r.mode==='carabine') && r.vPred>0){
+    const ex=r.v0/r.vPred-1, sv=r.base.path==='anchor'?0.03:r.base.path==='e_eff'?(cart.type==='rifle'?0.06:0.11):0.07;
+    if(ex>sv){
+      const pEq=Pmax*Math.pow(1+ex,kTempP(r.loi,cart.type)), pctEq=pcip?pEq/pcip*100:null;
+      const src=r.mode==='mesure'?T('Vitesse mesurée','Measured velocity'):T('Vitesse de votre échelle','Velocity from your ladder');
+      const eq=frBar(pEq,U.p.cur).toFixed(0)+' '+U.p.cur+(pctEq!=null?T(` (${pctEq.toFixed(0)} % de la limite ${limSrc(cart)})`,` (${pctEq.toFixed(0)}% of the ${limSrc(cart)} limit)`):'');
+      al.push(T(`<strong>surpression possible</strong> : ${src.toLowerCase()} ${nf(ex*100,1)} % au-dessus de la prévision (écart habituel du modèle ~${(sv*100).toFixed(0)} %). Causes fréquentes : lot de poudre plus vif, chambre ou col serrés, balle plus dure à engager. Si la charge agit plus fort, la pression serait de l'ordre de ${eq}. N'augmentez pas la charge et surveillez les signes de pression`,
+                `<strong>possible overpressure</strong>: ${src.toLowerCase()} ${nf(ex*100,1)}% above the prediction (usual model error ~${(sv*100).toFixed(0)}%). Common causes: a faster powder lot, a tight chamber or neck, a bullet harder to engrave. If the charge is acting harder, the pressure would be of the order of ${eq}. Do not increase the charge and watch for pressure signs`));
+      lvl = pctEq!=null&&pctEq>100 ? 'danger' : (lvl==='danger'?'danger':'warn');
+    }
   }
   const dz=document.getElementById('danger');
   if(al.length){dz.style.display='block';dz.className='vm-alert '+(lvl==='danger'?'danger':'warn');

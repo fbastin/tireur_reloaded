@@ -386,7 +386,12 @@ law and the cold model the pressure followed $v^2$ of the measured velocity (+5 
 (.308 + Varget, 168 gr: +5 % gave +7 %, −5 % nothing). Temperature corrects the predicted pressure
 from 21 °C on every path; the velocity from where it holds: 21 °C if predicted, the ladder's
 temperature for a rifle anchor (kept with it since 2026-12-10; it was taken as 21 °C), not at all if
-measured. A rifle anchor is fitted with the same charge law $\delta$ around its own reference
+measured. A user velocity above the prediction by more than the path's velocity RMS error
+(manufacturer anchor ~3 %, cold ~7 %, generic energy 6 % rifle / 11 % handgun) raises a
+*possible overpressure* alert (2026-12-10): it is a classic sign of a faster lot, a tight chamber
+or neck. The alert gives an order of magnitude, $P\,(v_\text{user}/v_\text{pred})^{2\gamma/(\delta+1)}$,
+the same assumption as for temperature, and turns red when that exceeds the limit; the displayed
+pressure is unchanged. A rifle anchor is fitted with the same charge law $\delta$ around its own reference
 charge, so its smoothed curve follows the measurements instead of rising as $\sqrt C$.
 
 ### 3.6 Monolithic bullets (2026-10-15)
