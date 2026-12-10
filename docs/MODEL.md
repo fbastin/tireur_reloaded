@@ -123,12 +123,15 @@ $k = 0.15$ on bullet travel (`VelocityModel.scaleByBarrel`), the median of 19 ri
 (0.10–0.28; `scripts/barrel_exponent_fit.py`): no handgun cut-down series has been tested.
 The former 0.27, credited to Powley/Litz, matched no measurement found; Powley's own rule is
 $R^{-1/4}$ on the expansion ratio, not a power of barrel length.
-Conversely, a velocity the user *supplies* (chronograph `vmeas`, or a rifle anchor fitted
-from a chrono ladder) is already at $L_\text{user}$, so it is scaled **back** to
-$L_\text{ref}$ before feeding the pressure equation (§3.2). At $L_\text{user}=L_\text{ref}$
-the scaling is unity, so calibration and validation are unchanged. This makes velocity
-**rise with barrel length** (with diminishing returns) while peak pressure stays
-barrel-independent — the physically correct pairing. Far from $L_\text{ref}$ (ratio outside
+A velocity the user *supplies* is displayed at the barrel it was measured on: a chronograph
+`vmeas` as entered, a rifle anchor fitted from a chrono ladder scaled by the same law from the
+barrel the ladder was fired with, kept with the anchor (2026-12-10). Neither feeds the pressure,
+which always comes from the predicted velocity at $L_\text{ref}$ (§3.5, *User data*). Velocity
+thus **rises with barrel length** (with diminishing returns) while peak pressure stays
+barrel-independent — the physically correct pairing. Until 2026-12-10 the user's velocity was
+scaled back to $L_\text{ref}$ and fed the pressure equation; the anchor did not keep its barrel,
+so shortening the barrel after anchoring raised the pressure (.308 + RS52, 600 → 400 mm:
+3599 → 3825 bar). Far from $L_\text{ref}$ (ratio outside
 ~0.6–1.7) the extrapolation is flagged and best confirmed at the chronograph.
 
 **User case capacity (loading-density assumption, 2026-10-13).** When the user enters a usable
@@ -375,9 +378,16 @@ tool). Pressure, which used to stay at its 21 °C value, now follows as for the 
 change of charge: $P \propto v^{2\gamma/(\delta+1)} \approx v^{2.14}$. This is an
 **assumption** — no pressure-versus-temperature measurement is in the data.
 
-**User data.** A measured velocity gives the pressure through $\eta_p(C,m)$ of the anchor. A
-rifle anchor (ladder) is fitted with the same charge law $\delta$ around its own reference
-charge, so its smoothed curve now follows the measurements instead of rising as $\sqrt C$.
+**User data.** A measured velocity, or a rifle anchor (ladder), does **not** change the pressure,
+which stays that of the prediction: the chronograph constrains the ballistic efficiency, not
+$\eta_p$, as the page says. Until 2026-12-10 the code did otherwise on some paths: under the anchor
+law and the cold model the pressure followed $v^2$ of the measured velocity (+5 % on the chronograph,
++10 % of pressure), under the two-slope law it did not, except where the anchor-law floor took over
+(.308 + Varget, 168 gr: +5 % gave +7 %, −5 % nothing). Temperature corrects the predicted pressure
+from 21 °C on every path; the velocity from where it holds: 21 °C if predicted, the ladder's
+temperature for a rifle anchor (kept with it since 2026-12-10; it was taken as 21 °C), not at all if
+measured. A rifle anchor is fitted with the same charge law $\delta$ around its own reference
+charge, so its smoothed curve follows the measurements instead of rising as $\sqrt C$.
 
 ### 3.6 Monolithic bullets (2026-10-15)
 

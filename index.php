@@ -123,7 +123,7 @@ réellement au-dessus de la limite C.I.P. peut donc s'afficher «&nbsp;sûre&nbs
 la pression réelle peut monter plus vite que celle affichée (pente médiane d'une échelle de charge en
 carabine&nbsp;: 2,8 chez Reload Swiss, 2,35 chez Hodgdon, contre 2,2 ici)&nbsp;: au-delà du maximum publié,
 l'écart peut se creuser.
-<strong>Votre vitesse mesurée ne corrige pas la pression&nbsp;:</strong> vitesse et pression sortent de
+<strong>Ni votre vitesse mesurée ni l'ancrage sur votre échelle ne corrigent la pression&nbsp;:</strong> vitesse et pression sortent de
 <em>deux</em> efficacités distinctes, et le chronographe n'en contraint qu'une. Vérifiez toujours dans
 les données officielles du fabricant.
 <a href="/wiki/doku.php?id=technique:balistique_interieure_validation">Validation &amp; limites &rarr;</a>
@@ -143,7 +143,7 @@ the fit); for handguns with manufacturer data, no other laboratory allows checki
 charge to the next, real pressure can rise faster than the displayed one (median slope of a rifle charge
 ladder: 2.8 at Reload Swiss, 2.35 at Hodgdon, against 2.2 here): beyond the published maximum, the gap can
 widen.
-<strong>Your measured velocity does not correct the pressure:</strong> velocity and pressure come from
+<strong>Neither your measured velocity nor anchoring on your ladder corrects the pressure:</strong> velocity and pressure come from
 <em>two</em> distinct efficiencies, and your chronograph constrains only one of them. Always check
 against the manufacturer's official load data.
 <a href="/wiki/doku.php?id=technique:balistique_interieure_validation">Validation &amp; limits &rarr;</a>
@@ -555,14 +555,21 @@ function predict(cart,pw,m_gr,C_gr,bbl,an,opt){
   const cvN=cart.case_vol_cm3, fillN=hasPcd?(C_gr*GR_G/(pw.pcd/1000))/cvN:null;
   const base=EnergyModel.energyAndEtaP(COEF,pw,fillN,Math.log(1+(A*refTravel)/(cvN*1e-6)),m_gr,C_gr,an.anc,opt.mono?cart.type:null,cart.type);
   let eta_p=base.np*S.np;
-  let vRef,vUser,mode;
-  if(opt.vmeas>0){                                       // vitesse MESURÉE au canon de l'utilisateur
-    vUser=opt.vmeas; vRef=sc(vUser,uT,refTravel); mode='mesure';
-  } else if(an.rifle){                                   // ancrage carabine : énergie au canon réel, avec son étui (pas de S.e)
-    vUser=EnergyModel.velocityFromEnergy(load,an.rifle.eeff*EnergyModel.localE(COEF.local,C_gr,m_gr,an.rifle.C,an.rifle.m));
-    vRef=sc(vUser,uT,refTravel); mode='carabine';
+  // La pression vient TOUJOURS de la vitesse prédite (ancre fabricant ou à froid), au canon de référence : une vitesse
+  // mesurée ou un ancrage carabine ne la corrigent pas, comme la page le dit (le chronographe ne contraint qu'une des
+  // deux efficacités). Jusqu'au 2026-12-10, la mesure la changeait comme v² sous la loi des ancres et le modèle à froid,
+  // pas sous la loi à deux pentes, sauf quand le plancher jouait ; et l'ancrage carabine, qui ne gardait pas le canon
+  // des tirs, la faisait monter quand on raccourcissait le canon après l'ancrage (.308 + RS52 : 3599 → 3825 bar).
+  const vRef=EnergyModel.velocityFromEnergy(load,base.E*S.e), vPred=sc(vRef,refTravel,uT);
+  let vUser,mode,T0v=21;                                 // T0v : température à laquelle vaut vUser avant correction
+  if(opt.vmeas>0){                                       // vitesse MESURÉE au canon et à la température de l'utilisateur
+    vUser=opt.vmeas; mode='mesure'; T0v=null;
+  } else if(an.rifle){                                   // ancrage carabine : énergie de l'échelle, au canon et à la température des tirs
+    const vA=EnergyModel.velocityFromEnergy(load,an.rifle.eeff*EnergyModel.localE(COEF.local,C_gr,m_gr,an.rifle.C,an.rifle.m));
+    const uA=an.rifle.bbl>cart.case_mm ? (an.rifle.bbl-cart.case_mm)/1000 : uT;
+    vUser=sc(vA,uA,uT); mode='carabine'; T0v=isFinite(an.rifle.Tc) ? an.rifle.Tc : 21;
   } else {                                               // ancre fabricant ou à froid : vitesse au canon de référence
-    vRef=EnergyModel.velocityFromEnergy(load,base.E*S.e); vUser=sc(vRef,refTravel,uT); mode=base.path;
+    vUser=vPred; mode=base.path;
   }
   let Pmax=EnergyModel.predictPmax(loadP,vRef,eta_p);   // bar — canon de référence
   // Loi à deux pentes (carabines, scripts/fit_deux_pentes.js, 2026-10-16) : pression rapportée à la plus petite
@@ -613,14 +620,16 @@ function predict(cart,pw,m_gr,C_gr,bbl,an,opt){
     }
   }
   const loi=deuxPentes?!plancherAncres:(plafondLimite||froidRel)?'mix':false;
-  // Température (réf. 21 °C), sur une vitesse PRÉDITE seulement : vitesse par la sensibilité de
-  // Litz, pression par kTempP(). Jusqu'au 2026-10-10, la pression restait celle de 21 °C.
-  let tempApplied=false;
-  if(!(opt.vmeas>0) && isFinite(opt.Tc) && opt.Tc!==21){
-    const vT=VelocityModel.tempCorrect(vUser,opt.Tc-21);
-    Pmax*=Math.pow(vT/vUser,kTempP(loi,cart.type)); vUser=vT; tempApplied=true;
+  // Température : vitesse par la sensibilité de Litz, pression par kTempP(). Jusqu'au 2026-10-10, la pression restait
+  // celle de 21 °C. La pression, prédite, est corrigée depuis 21 °C dans tous les cas ; la vitesse depuis la
+  // température où elle vaut : 21 °C (prédite), celle de l'échelle (ancrage carabine, gardée depuis le 2026-12-10 :
+  // elle était prise à 21 °C), aucune correction pour une vitesse mesurée.
+  let tempApplied=false, tempV=false;
+  if(isFinite(opt.Tc) && opt.Tc!==21){
+    Pmax*=Math.pow(VelocityModel.tempCorrect(vPred,opt.Tc-21)/vPred,kTempP(loi,cart.type)); tempApplied=true;
   }
-  return {v0:vUser,vRef,Pmax,eta_p,fill,pct:cart.pmax_cip_bar?Pmax/cart.pmax_cip_bar*100:null,mode,base,tempApplied,deuxPentes,plancherAncres,plafondLimite,froidMax,froidRel,loi,win:(deuxPentes||plafondLimite)?win:null};
+  if(T0v!=null && isFinite(opt.Tc) && opt.Tc!==T0v){ vUser=VelocityModel.tempCorrect(vUser,opt.Tc-T0v); tempV=true; }
+  return {v0:vUser,vRef,Pmax,eta_p,fill,pct:cart.pmax_cip_bar?Pmax/cart.pmax_cip_bar*100:null,mode,base,tempApplied,tempV,T0v,deuxPentes,plancherAncres,plafondLimite,froidMax,froidRel,loi,win:(deuxPentes||plafondLimite)?win:null};
 }
 // --- unité de masse du ladder (gr <-> g) ---
 const ladToGr=(v)=> LADUNIT==='g' ? v/GR_G : v;           // saisie (LADUNIT) -> grains
@@ -755,7 +764,12 @@ function fitLadder(){
   out.innerHTML='<p class="vm-note">'+T('E_eff carabine','Rifle E_eff')+' ≈ <strong>'+Math.round(eeff)+'&nbsp;J/kg</strong> '+T('à ','at ')+nf(frChg(Cref),2)+'&nbsp;'+U.charge.cur+' · '+T('écart mesuré/lissé','measured/smoothed deviation')+' <strong>'+nf(frMs(rms,U.v.cur),1)+'&nbsp;'+U.v.cur+'</strong> ('+nf(rms/vmean*100,1)+'%) — <em>'+T('proxy de consistance ; un vrai SD/ES exige des tirs répétés à charge fixe','a consistency proxy; a true SD/ES requires repeated shots at a fixed charge')+'</em>. '
     +'<button type="button" class="vm-print" onclick="applyRifle('+eeff.toFixed(1)+','+pts.length+','+Cref.toFixed(4)+','+m_gr.toFixed(2)+')">'+T('Ancrer cette carabine','Anchor this rifle')+'</button></p>'+t+'</table>';
 }
-function applyRifle(eeff,n,C,m){ RIFLE.eeff=eeff; RIFLE.n=n; RIFLE.C=C; RIFLE.m=m; calc(); renderLadder(); }
+// L'ancrage garde le canon et la température des tirs, lus dans les champs au moment où l'on ancre (2026-12-10) :
+// sans eux, un canon changé ensuite laissait la vitesse figée, et la température de l'échelle était prise pour 21 °C.
+function applyRifle(eeff,n,C,m){ RIFLE.eeff=eeff; RIFLE.n=n; RIFLE.C=C; RIFLE.m=m;
+  RIFLE.bbl=toMm(+document.getElementById('bbl').value,U.bbl.cur);
+  const Tc=toC(parseFloat(document.getElementById('temp').value),U.temp.cur); RIFLE.Tc=isFinite(Tc)?Tc:21;
+  calc(); renderLadder(); }
 // passe la sortie (V₀ m/s, masse gr, calibre mm) au calculateur de balistique extérieure
 function toExterior(){
   if(!LAST) return;
@@ -816,13 +830,20 @@ function updateCvolPlaceholder(){ const c=CAL[document.getElementById('cart').va
   const nom = CVOLUNIT==='grh2o' ? nom_cm3/0.0648 : nom_cm3;
   el.placeholder = isFinite(nom) ? 'nominal '+nom.toFixed(2) : 'nominal'; }   // même mot dans les deux langues
 function lin(coef,feats){return coef.reduce((s,w,i)=>s+w*feats[i],0);}
+// Champ vide ou canon plus court que l'étui : on efface le résultat au lieu de laisser le précédent (2026-12-10).
+function viderResultat(){
+  ['o_v','o_p'].forEach(id=>{document.getElementById(id).textContent='—';});
+  ['o_prange','derived','warn'].forEach(id=>{document.getElementById(id).textContent='';});
+  document.getElementById('danger').style.display='none';
+  const pb=document.querySelector('#pbar span'); if(pb) pb.style.width='0';
+}
 function calc(){
   const cart=CAL[document.getElementById('cart').value], pw=PWD[cleDonnees(document.getElementById('pwd').value)];
   if(!cart||!pw) return;
   suivreFenetre();
   const m_gr=toGr(+document.getElementById('m').value,U.mass.cur), C_gr=toGr(+document.getElementById('c').value,U.charge.cur), bbl=toMm(+document.getElementById('bbl').value,U.bbl.cur);
   const vmeas=toMs(parseFloat(document.getElementById('vmeas').value),U.vmeas.cur);
-  if(!(m_gr>0&&C_gr>0&&bbl>cart.case_mm)) return;
+  if(!(m_gr>0&&C_gr>0&&bbl>cart.case_mm)){ viderResultat(); return; }
   const m=m_gr*G, C=C_gr*G;
   const d=cart.bore_mm/1000, A=Math.PI*d*d/4, travel=(bbl-cart.case_mm)/1000;
   const hasPcd=pw.pcd>0;                                 // densité bulk optionnelle
@@ -883,7 +904,7 @@ function calc(){
   tag.textContent=anchored?T('ancrée (vos données)','anchored (your data)'):dataAnchor?(r.mode==='carabine'?T('ancrée carabine (ladder)','rifle-anchored (ladder)'):ancFlag?T('ancrée fabricant (à vérifier)','manufacturer-anchored (to check)'):T('ancrée fabricant ~3 %','manufacturer-anchored ~3%')):T('à froid ~7 %','uncalibrated ~7%');
   tag.className='vm-tag'+((anchored||dataAnchor)?' anchored':'');
   const fillTxt = (hasPcd ? T(`Remplissage ${fill.toFixed(0)} %`,`Load density ${fill.toFixed(0)}%`) : T('Remplissage inconnu (densité bulk absente)','Load density unknown (no bulk density)')) + (CVOL>0?T(` · volume étui perso ${nf(cv_cm3,2)} cm³`,` · custom case capacity ${nf(cv_cm3,2)} cm³`):'');
-  const mode = anchored?T('mesure perso','your measurement') : r.mode==='carabine'?`${T('ancré carabine','rifle-anchored')} (n=${an.rifle.n})` : dataAnchor?`${T('ancré fabricant','manufacturer-anchored')} (n=${anc.n}${anc.np==null?T(', vitesse seule — pression η_p global',', velocity only — global η_p for pressure'):''})` : (viaEeff?T('énergie générique (Qex/Ba inconnus)','generic energy (Qex/Ba unknown)'):'η_b '+nf(eta_b,3));
+  const mode = anchored?T('mesure perso','your measurement') : r.mode==='carabine'?`${T('ancré carabine','rifle-anchored')} (n=${an.rifle.n}${an.rifle.bbl>0?', '+nf(frMm(an.rifle.bbl,U.bbl.cur),U.bbl.cur==='in'?1:0)+' '+U.bbl.cur:''}${isFinite(an.rifle.Tc)?', '+nf(U.temp.cur==='°F'?an.rifle.Tc*9/5+32:an.rifle.Tc,0)+' '+U.temp.cur:''})` : dataAnchor?`${T('ancré fabricant','manufacturer-anchored')} (n=${anc.n}${anc.np==null?T(', vitesse seule — pression η_p global',', velocity only — global η_p for pressure'):''})` : (viaEeff?T('énergie générique (Qex/Ba inconnus)','generic energy (Qex/Ba unknown)'):'η_b '+nf(eta_b,3));
   // Loi de canon : celle de VelocityModel.scaleByBarrelFor (Powley pour une carabine, loi de puissance pour une arme de poing).
   const loiFr = cart.type==='rifle' ? 'règle de Powley' : 'loi de puissance, k = 0,15', loiEn = cart.type==='rifle' ? "Powley's rule" : 'power law, k = 0.15';
   const pRefTxt = Math.abs(bbl-refBbl_mm)>1 ? T(`  ·  v₀ mise à l'échelle du canon saisi (${loiFr}), pression au canon réf. ${nf(frMm(refBbl_mm,U.bbl.cur),U.bbl.cur==='in'?1:0)} ${U.bbl.cur}`,`  ·  v₀ scaled to the entered barrel (${loiEn}), pressure at the ref. barrel ${nf(frMm(refBbl_mm,U.bbl.cur),U.bbl.cur==='in'?1:0)} ${U.bbl.cur}`) : '';
@@ -969,7 +990,17 @@ function calc(){
         ? T('Balle monolithique : pression majorée de '+pF+' % (écart mesuré sans ancre sur les guides Hodgdon et Western, arme de poing). ','Monolithic bullet: pressure raised by '+pF+'% (gap measured without an anchor on the Hodgdon and Western manuals, handguns). ')
         : T('Balle monolithique : pas de correction sans données fabricant de pression pour ce couple (aucun écart net mesuré dans ce cas en carabine). ','Monolithic bullet: no correction without manufacturer pressure data for this combination (no clear gap measured in this case for rifles). '))+w;
   }
-  if(tempApplied) w=T('Vitesse et pression ajustées à '+Tc.toFixed(0)+' °C (réf. 21 °C) : vitesse par la sensibilité générique de Litz, ~1,8 fps/°C, qui varie selon la poudre ; pression comme pour la variation de charge équivalente (hypothèse, P ∝ v^'+nf(kTempP(r.loi,cart.type),1)+'). ','Velocity and pressure adjusted to '+Tc.toFixed(0)+' °C (ref. 21 °C): velocity by Litz\'s generic sensitivity, ~1.8 fps/°C, which varies with the powder; pressure as for the equivalent change of charge (an assumption, P ∝ v^'+nf(kTempP(r.loi,cart.type),1)+'). ')+w;
+  // Vitesse et pression corrigées chacune depuis sa température : la vitesse depuis 21 °C (prédite) ou celle de
+  // l'échelle (ancrage carabine), pas du tout si elle est mesurée ; la pression, prédite, depuis 21 °C (2026-12-10).
+  if(tempApplied||r.tempV){
+    const kP=nf(kTempP(r.loi,cart.type),1), ref=r.T0v!=null&&r.T0v!==21 ? r.T0v.toFixed(0) : '21';
+    const quoi = r.tempV&&tempApplied ? (ref==='21' ? T('Vitesse et pression ajustées','Velocity and pressure adjusted') : T('Pression ajustée','Pressure adjusted'))
+               : tempApplied ? T('Pression ajustée','Pressure adjusted') : T('Vitesse ajustée','Velocity adjusted');
+    const vTxt = r.mode==='mesure' ? T(' ; vitesse mesurée, non ajustée',' ; measured velocity, not adjusted')
+               : r.tempV&&ref!=='21' ? T(' ; vitesse ajustée depuis la température de l\'échelle, '+ref+' °C',' ; velocity adjusted from the ladder temperature, '+ref+' °C') : '';
+    w=T(quoi+' à '+Tc.toFixed(0)+' °C (réf. 21 °C)'+vTxt+' : vitesse par la sensibilité générique de Litz, ~1,8 fps/°C, qui varie selon la poudre ; pression comme pour la variation de charge équivalente (hypothèse, P ∝ v^'+kP+'). ',
+        quoi+' to '+Tc.toFixed(0)+' °C (ref. 21 °C)'+vTxt+': velocity by Litz\'s generic sensitivity, ~1.8 fps/°C, which varies with the powder; pressure as for the equivalent change of charge (an assumption, P ∝ v^'+kP+'). ')+w;
+  }
   const bRatio=travel/refTravel;
   if(bRatio<0.6||bRatio>1.7) w=T('⚠ Canon très éloigné de la longueur de référence ('+nf(frMm(refBbl_mm,U.bbl.cur),U.bbl.cur==='in'?1:0)+' '+U.bbl.cur+') : mise à l\'échelle de v₀ extrapolée ('+loiFr+'), à confirmer au chronographe. ','⚠ Barrel far from the reference length ('+nf(frMm(refBbl_mm,U.bbl.cur),U.bbl.cur==='in'?1:0)+' '+U.bbl.cur+'): v₀ scaling extrapolated ('+loiEn+'), confirm with a chronograph. ')+w;
   document.getElementById('warn').textContent=w;
@@ -988,7 +1019,7 @@ function calc(){
     const w=ladderWindow(), chgs=ladderCharges(w);
     const stride=Math.max(1,Math.ceil(chgs.length/14));     // ~14 courbes max pour rester lisible
     for(let k=0;k<chgs.length;k+=stride){ const Cg=chgs[k];
-      const rk=predict(cart,pw,m_gr,Cg,bbl,an,{Tc}); if(!(rk.v0>0&&rk.Pmax>0))continue;
+      const rk=predict(cart,pw,m_gr,Cg,bbl,an,{Tc,mono:isMono()}); if(!(rk.v0>0&&rk.Pmax>0))continue;
       const lk=VelocityModel.leDuc(rk.v0,rk.Pmax,m,Cg*G,d,travel); if(!lk)continue;
       const xk=[],vk=[],pk2=[]; for(let i=0;i<=50;i++){const x=travel*i/50;xk.push(frMm(x*1000,U.bbl.cur));vk.push(frMs(lk.v(x),U.v.cur));const P=frBar(lk.P_bar(x),U.p.cur);pk2.push(P);if(P>maxLadP)maxLadP=P;}
       const nm=ladDisp(Cg).toFixed(LADUNIT==='gr'?1:3)+' '+LADUNIT;
