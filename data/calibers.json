@@ -454,6 +454,7 @@
       "case_mm": 56.44,
       "case_vol_cm3": 3.09,
       "pmax_cip_bar": 3650,
+      "pmax_saami_bar": 3378,
       "test_barrel_mm": 610
     },
     "6 Norma BR": {
