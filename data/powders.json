@@ -1,5 +1,5 @@
 {
-  "_doc": "Constantes poudres. Chemin principal: Qex (kJ/kg)+Ba+pcd. Repli: pcd seul (ou rien) -> modele e_eff. Champs factuels supplementaires (base, type, energy_Jg, name, mfg) stockes pour usage futur. energy_Jg = colonne energie source (J/g) au sens INCOHERENT (force ~900-1200 OU chaleur explosion ~3700-4500) -> a verifier, PAS un Qex. Catalogue complet (avec notes) local: data/powders_catalog.local.json. Sources: GRT (.propellant) + ammoreference.com (donnees factuelles), plus les surcharges assumees du bloc CORRECTIONS de scripts/import_catalog.js (chacune avec sa raison et sa provenance). pcd_src : provenance de la densite, soit une source fabricant qui la confirme (Shooters World, Vihtavuori : bloc CONFIRMATIONS et DENSITES_VV du meme script), soit, quand elle commence par « Nosler », la densite implicite des fiches Nosler, posee faute d autre valeur (bloc DENSITES_NOSLER), soit, quand elle commence par « Lee », la mesure au doseur de Lee Precision, posee faute d autre valeur (bloc DENSITES_LEE).",
+  "_doc": "Constantes poudres. Chemin principal: Qex (kJ/kg)+Ba+pcd. Repli: pcd seul (ou rien) -> modele e_eff. Champs factuels supplementaires (base, type, energy_Jg, name, mfg) stockes pour usage futur. energy_Jg = colonne energie source (J/g) au sens INCOHERENT (force ~900-1200 OU chaleur explosion ~3700-4500) -> a verifier, PAS un Qex. Catalogue complet (avec notes) local: data/powders_catalog.local.json. Sources: GRT (.propellant) + ammoreference.com (donnees factuelles), plus les surcharges assumees du bloc CORRECTIONS de scripts/import_catalog.js (chacune avec sa raison et sa provenance). pcd_src : provenance de la densite, soit une source fabricant qui la confirme (Shooters World, Vihtavuori : bloc CONFIRMATIONS et DENSITES_VV du meme script), soit, quand elle commence par « Nosler », la densite implicite des fiches Nosler, posee faute d autre valeur (bloc DENSITES_NOSLER), soit, quand elle commence par « Lee », la mesure au doseur de Lee Precision, posee faute d autre valeur (bloc DENSITES_LEE). tc : sensibilite de la vitesse a la temperature publiee par le fabricant (m/s par degre C ; Reload Swiss seul), tc_cart la cartouche de la mesure, tc_src sa provenance (bloc COEFS_TEMPERATURE) ; sans tc, le defaut generique de Litz.",
   "powders": {
     "20N29": {
       "mfg": "Vihtavuori",
@@ -2610,7 +2610,10 @@
       "mfg": "Reload Swiss",
       "name": "36",
       "base": "Single",
-      "type": "Extruded"
+      "type": "Extruded",
+      "tc": 0.6,
+      "tc_src": "Nitrochemie (Reload Swiss), « Temperature coefficient », 2019-01-28 (lu le 2026-12-11) : 0,60 m/s par K, mesuré en 7,62 × 39, moyenne de plusieurs lots.",
+      "tc_cart": "7,62 × 39"
     },
     "RS40": {
       "Qex": 3990,
@@ -2619,7 +2622,10 @@
       "mfg": "Reload Swiss",
       "name": "40",
       "base": "Single",
-      "type": "Extruded"
+      "type": "Extruded",
+      "tc": 0.45,
+      "tc_src": "Nitrochemie (Reload Swiss), « Temperature coefficient », 2019-01-28 (lu le 2026-12-11) : 0,45 m/s par K, mesuré en .223 Remington, moyenne de plusieurs lots.",
+      "tc_cart": ".223 Remington"
     },
     "RS50": {
       "Qex": 3800,
@@ -2628,7 +2634,10 @@
       "mfg": "Reload Swiss",
       "name": "50",
       "base": "Single",
-      "type": "Extruded"
+      "type": "Extruded",
+      "tc": 0.7,
+      "tc_src": "Nitrochemie (Reload Swiss), « Temperature coefficient », 2019-01-28 (lu le 2026-12-11) : 0,70 m/s par K, mesuré en .308 Winchester, moyenne de plusieurs lots.",
+      "tc_cart": ".308 Winchester"
     },
     "RS52": {
       "Qex": 3920,
@@ -2637,7 +2646,10 @@
       "mfg": "Reload Swiss",
       "name": "52",
       "base": "Single",
-      "type": "Extruded"
+      "type": "Extruded",
+      "tc": 0.55,
+      "tc_src": "Nitrochemie (Reload Swiss), « Temperature coefficient », 2019-01-28 (lu le 2026-12-11) : 0,55 m/s par K, mesuré en .308 Winchester, moyenne de plusieurs lots.",
+      "tc_cart": ".308 Winchester"
     },
     "RS60": {
       "Qex": 4000,
@@ -2646,7 +2658,10 @@
       "mfg": "Reload Swiss",
       "name": "60",
       "base": "Single",
-      "type": "Extruded"
+      "type": "Extruded",
+      "tc": 0.25,
+      "tc_src": "Nitrochemie (Reload Swiss), « Temperature coefficient », 2019-01-28 (lu le 2026-12-11) : 0,25 m/s par K, mesuré en 8 × 68 S, moyenne de plusieurs lots.",
+      "tc_cart": "8 × 68 S"
     },
     "RS62": {
       "Qex": 3722,
@@ -2655,7 +2670,10 @@
       "mfg": "Reload Swiss",
       "name": "62",
       "base": "Single",
-      "type": "Extruded"
+      "type": "Extruded",
+      "tc": 0.9,
+      "tc_src": "Nitrochemie (Reload Swiss), « Temperature coefficient », 2019-01-28 (lu le 2026-12-11) : 0,90 m/s par K, mesuré en .270 Winchester, moyenne de plusieurs lots.",
+      "tc_cart": ".270 Winchester"
     },
     "RS70": {
       "Qex": 3950,
@@ -2664,7 +2682,10 @@
       "mfg": "Reload Swiss",
       "name": "70",
       "base": "Single",
-      "type": "Extruded"
+      "type": "Extruded",
+      "tc": 0.45,
+      "tc_src": "Nitrochemie (Reload Swiss), « Temperature coefficient », 2019-01-28 (lu le 2026-12-11) : 0,45 m/s par K, mesuré en .300 Winchester Magnum, moyenne de plusieurs lots.",
+      "tc_cart": ".300 Winchester Magnum"
     },
     "RS76": {
       "Qex": 3850,
@@ -2673,7 +2694,10 @@
       "mfg": "Reload Swiss",
       "name": "76",
       "base": "Single",
-      "type": "Extruded"
+      "type": "Extruded",
+      "tc": 0.2,
+      "tc_src": "Nitrochemie (Reload Swiss), « Temperature coefficient », 2019-01-28 (lu le 2026-12-11) : 0,20 m/s par K, mesuré en 7 mm Remington Magnum, moyenne de plusieurs lots.",
+      "tc_cart": "7 mm Remington Magnum"
     },
     "RS80": {
       "Qex": 3770,
@@ -2682,7 +2706,10 @@
       "mfg": "Reload Swiss",
       "name": "80",
       "base": "Single",
-      "type": "Extruded"
+      "type": "Extruded",
+      "tc": 0.2,
+      "tc_src": "Nitrochemie (Reload Swiss), « Temperature coefficient », 2019-01-28 (lu le 2026-12-11) : 0,20 m/s par K, mesuré en .338 Lapua Magnum, moyenne de plusieurs lots.",
+      "tc_cart": ".338 Lapua Magnum"
     },
     "Ramshot Big Game": {
       "mfg": "Ramshot",

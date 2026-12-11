@@ -374,7 +374,12 @@ heavy bullets −1 → +21 %, light +9 → −15 %. The cold model had no mass b
 $B_a$ terms already compensate.
 
 **Temperature.** A predicted velocity is corrected by Litz's generic sensitivity (§ velocity
-tool). Pressure, which used to stay at its 21 °C value, now follows as for the equivalent
+tool), 1.8 fps/°C (0.55 m/s/°C), except for the nine Reload Swiss powders whose maker publishes a
+coefficient (field `tc` of `powders.json`, block `COEFS_TEMPERATURE` of `scripts/import_catalog.js`,
+since 2026-12-11): 0.20 m/s/°C for RS76 and RS80 up to 0.90 for RS62. Each was measured in a single
+cartridge, averaged over several lots; in another cartridge it is an order of magnitude. Independent
+tests of other powders vary too much from one cartridge and one test to the next (Varget: 0.03 to
+0.48 m/s/°C) to give a value per powder. Pressure, which used to stay at its 21 °C value, now follows as for the equivalent
 change of charge: $P \propto v^{2\gamma/(\delta+1)} \approx v^{2.14}$. This is an
 **assumption** — no pressure-versus-temperature measurement is in the data.
 

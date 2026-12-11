@@ -303,6 +303,38 @@ function appliquerDensitesLee(pj) {
   console.log(`  densités Lee posées : ${n}`);
 }
 
+/**
+ * COEFS_TEMPERATURE — sensibilité de la vitesse à la température, publiée par le fabricant, en m/s par °C (champ tc).
+ * Seul Nitrochemie (Reload Swiss) publie un coefficient par poudre : page « Temperature coefficient » du 2019-01-28,
+ * https://www.reload-swiss.com/en/about-us/tips-tricks/temperature-coefficient, lue le 2026-10-20, relue le 2026-12-11.
+ * Chaque valeur est une moyenne de plusieurs lots, mesurée dans UNE cartouche, extrapolée linéairement entre le chaud
+ * et le froid ; températures, balle et canon ne sont pas indiqués. Ailleurs, c'est un ordre de grandeur.
+ * Les autres poudres gardent le défaut générique de Litz (1,8 fps/°C, soit 0,55 m/s/°C) : leurs essais indépendants
+ * varient trop d'une cartouche et d'un essai à l'autre pour une valeur par poudre (Varget : 0,03 à 0,48 m/s/°C,
+ * wiki rechargement:stabilite_poudre), et les autres fabricants qualifient leurs poudres sans chiffrer.
+ * Les poudres d'arme de poing Reload Swiss (RS12 à RS30) n'ont pas de coefficient publié.
+ */
+const COEFS_TEMPERATURE = [
+  // [clé, m/s par °C, cartouche de la mesure]
+  ['RS36', 0.60, '7,62 × 39'], ['RS40', 0.45, '.223 Remington'], ['RS50', 0.70, '.308 Winchester'],
+  ['RS52', 0.55, '.308 Winchester'], ['RS60', 0.25, '8 × 68 S'], ['RS62', 0.90, '.270 Winchester'],
+  ['RS70', 0.45, '.300 Winchester Magnum'], ['RS76', 0.20, '7 mm Remington Magnum'], ['RS80', 0.20, '.338 Lapua Magnum'],
+];
+
+function appliquerCoefsTemperature(pj) {
+  let n = 0;
+  for (const [k, tc, cart] of COEFS_TEMPERATURE) {
+    const e = pj.powders[k];
+    if (!e) { console.warn(`  ⚠ coefficient de température sans cible : ${k}`); continue; }
+    e.tc = tc;
+    e.tc_cart = cart;
+    e.tc_src = `Nitrochemie (Reload Swiss), « Temperature coefficient », 2019-01-28 (lu le 2026-12-11) : `
+      + `${tc.toFixed(2).replace('.', ',')} m/s par K, mesuré en ${cart}, moyenne de plusieurs lots.`;
+    n++;
+  }
+  console.log(`  coefficients de température posés : ${n}`);
+}
+
 function appliquerDensitesNosler(pj) {
   let n = 0;
   for (const [k, gcc, fiches, lignes, cree, remarque] of DENSITES_NOSLER) {
@@ -387,8 +419,9 @@ appliquerCorrections(pj, catalog);
 appliquerConfirmations(pj);
 appliquerDensitesNosler(pj);
 appliquerDensitesLee(pj);
+appliquerCoefsTemperature(pj);
 
-pj._doc = 'Constantes poudres. Chemin principal: Qex (kJ/kg)+Ba+pcd. Repli: pcd seul (ou rien) -> modele e_eff. Champs factuels supplementaires (base, type, energy_Jg, name, mfg) stockes pour usage futur. energy_Jg = colonne energie source (J/g) au sens INCOHERENT (force ~900-1200 OU chaleur explosion ~3700-4500) -> a verifier, PAS un Qex. Catalogue complet (avec notes) local: data/powders_catalog.local.json. Sources: GRT (.propellant) + ammoreference.com (donnees factuelles), plus les surcharges assumees du bloc CORRECTIONS de scripts/import_catalog.js (chacune avec sa raison et sa provenance). pcd_src : provenance de la densite, soit une source fabricant qui la confirme (Shooters World, Vihtavuori : bloc CONFIRMATIONS et DENSITES_VV du meme script), soit, quand elle commence par « Nosler », la densite implicite des fiches Nosler, posee faute d autre valeur (bloc DENSITES_NOSLER), soit, quand elle commence par « Lee », la mesure au doseur de Lee Precision, posee faute d autre valeur (bloc DENSITES_LEE).';
+pj._doc = 'Constantes poudres. Chemin principal: Qex (kJ/kg)+Ba+pcd. Repli: pcd seul (ou rien) -> modele e_eff. Champs factuels supplementaires (base, type, energy_Jg, name, mfg) stockes pour usage futur. energy_Jg = colonne energie source (J/g) au sens INCOHERENT (force ~900-1200 OU chaleur explosion ~3700-4500) -> a verifier, PAS un Qex. Catalogue complet (avec notes) local: data/powders_catalog.local.json. Sources: GRT (.propellant) + ammoreference.com (donnees factuelles), plus les surcharges assumees du bloc CORRECTIONS de scripts/import_catalog.js (chacune avec sa raison et sa provenance). pcd_src : provenance de la densite, soit une source fabricant qui la confirme (Shooters World, Vihtavuori : bloc CONFIRMATIONS et DENSITES_VV du meme script), soit, quand elle commence par « Nosler », la densite implicite des fiches Nosler, posee faute d autre valeur (bloc DENSITES_NOSLER), soit, quand elle commence par « Lee », la mesure au doseur de Lee Precision, posee faute d autre valeur (bloc DENSITES_LEE). tc : sensibilite de la vitesse a la temperature publiee par le fabricant (m/s par degre C ; Reload Swiss seul), tc_cart la cartouche de la mesure, tc_src sa provenance (bloc COEFS_TEMPERATURE) ; sans tc, le defaut generique de Litz.';
 pj.powders = Object.fromEntries(Object.keys(pj.powders).sort().map((k) => [k, pj.powders[k]]));
 fs.writeFileSync(d('powders.json'), JSON.stringify(pj, null, 2) + '\n');
 

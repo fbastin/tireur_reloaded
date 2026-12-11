@@ -179,7 +179,7 @@ against the manufacturer's official load data.
     <div class="vm-field"><label><span class="lang-fr">Longueur de canon</span><span class="lang-en">Barrel length</span> <span class="vm-unit" id="u_bbl" onclick="toggleU('bbl')">mm</span></label><input type="number" id="bbl" value="600" step="5" oninput="calc()"></div>
     <hr style="border:none;border-top:1px dashed var(--color-border);margin:0.6rem 0;">
     <div class="vm-field"><label><span class="lang-fr">Vitesse mesurée</span><span class="lang-en">Measured velocity</span> v&#8320; <span class="vm-unit" id="u_vmeas" onclick="toggleU('vmeas')">m/s</span> — <em class="lang-fr">optionnel, pour ancrer</em><em class="lang-en">optional, to anchor</em></label><input type="number" id="vmeas" placeholder="ex. 845" data-en-placeholder="e.g. 845" step="1" oninput="calc()"></div>
-    <div class="vm-field"><label><span class="lang-fr">Température</span><span class="lang-en">Temperature</span> <span class="vm-unit" id="u_temp" onclick="toggleU('temp')">°C</span> — <em class="lang-fr">sensibilité thermique (Litz), réf. 21&nbsp;°C</em><em class="lang-en">temperature sensitivity (Litz), ref. 21&nbsp;°C</em></label><input type="number" id="temp" value="21" step="1" oninput="calc()"></div>
+    <div class="vm-field"><label><span class="lang-fr">Température</span><span class="lang-en">Temperature</span> <span class="vm-unit" id="u_temp" onclick="toggleU('temp')">°C</span> — <em class="lang-fr">sensibilité thermique (Litz, ou Reload Swiss), réf. 21&nbsp;°C</em><em class="lang-en">temperature sensitivity (Litz, or Reload Swiss), ref. 21&nbsp;°C</em></label><input type="number" id="temp" value="21" step="1" oninput="calc()"></div>
     <div class="vm-field"><label><span class="lang-fr">Volume d'étui</span><span class="lang-en">Case capacity</span> <span class="vm-unit" id="u_cvol" onclick="toggleCvolUnit()">cm³</span> — <em class="lang-fr">avancé ; vide = nominal · <a href="/wiki/doku.php?id=rechargement:volume_etui_pression" target="_blank" rel="noopener">comment mesurer ?</a></em><em class="lang-en">advanced; empty = nominal · <a href="/wiki/doku.php?id=rechargement:volume_etui_pression" target="_blank" rel="noopener">how to measure?</a> (in French)</em></label>
       <div style="display:flex;gap:.35rem;align-items:stretch;">
         <input type="number" id="cvol" placeholder="nominal" step="0.01" oninput="onCvol()" style="flex:1;min-width:0;">
@@ -278,8 +278,8 @@ manière la plus courante de se fabriquer une fausse marge de sécurité.</em></
 plus lourde donne une pression plus forte. D'une charge à l'autre, la pression affichée monte
 pourtant moins vite qu'en réalité (pente de 2,0 contre 2,7 en médiane dans les guides)&nbsp;:
 au-delà du maximum publié, l'écart joue contre vous. La <strong>température</strong> corrige la
-vitesse (sensibilité générique de Litz) et la pression, supposée réagir comme à la variation de
-charge équivalente.</p>
+vitesse (sensibilité générique de Litz, ou coefficient publié par le fabricant pour neuf poudres
+Reload Swiss) et la pression, supposée réagir comme à la variation de charge équivalente.</p>
 <p>Catalogue&nbsp;: <strong>~470 poudres</strong> (Reload Swiss, Accurate/Ramshot et Vihtavuori calibrées&nbsp;; autres marques en repli énergie effective). Les situations à risque (<strong>surpression vs limite CIP, surremplissage</strong>) sont signalées en couleur — à titre indicatif.</p>
 <p><strong>Pour aller plus loin&nbsp;:</strong>
 <a href="/wiki/doku.php?id=technique:balistique_interieure">théorie</a> ·
@@ -313,7 +313,8 @@ and the <strong>bullet weight</strong> through laws measured in the manuals: at 
 bullet gives a higher pressure. From one charge to the next, however, the displayed pressure rises
 more slowly than in reality (slope 2.0 against a median of 2.7 in the manuals): beyond the
 published maximum, the difference works against you. <strong>Temperature</strong> corrects velocity
-(Litz's generic sensitivity) and pressure, assumed to react as to the equivalent change of charge.</p>
+(Litz's generic sensitivity, or the coefficient the maker publishes for nine Reload Swiss powders) and
+pressure, assumed to react as to the equivalent change of charge.</p>
 <p>Catalogue: <strong>~470 powders</strong> (Reload Swiss, Accurate/Ramshot and Vihtavuori calibrated; other brands fall back on an effective energy). Risky situations (<strong>overpressure against the C.I.P. limit, overfilling</strong>) are flagged in colour — for indication only.</p>
 <p><strong>Further reading:</strong>
 <a href="https://github.com/fbastin/tireur_reloaded/blob/main/docs/MODEL.md" target="_blank" rel="noopener">formal description of the model</a> ·
@@ -626,13 +627,17 @@ function predict(cart,pw,m_gr,C_gr,bbl,an,opt){
   // celle de 21 °C. La pression, prédite, est corrigée depuis 21 °C dans tous les cas ; la vitesse depuis la
   // température où elle vaut : 21 °C (prédite), celle de l'échelle (ancrage carabine, gardée depuis le 2026-12-10 :
   // elle était prise à 21 °C), aucune correction pour une vitesse mesurée.
+  // Sensibilité : le coefficient que publie le fabricant quand il existe (Reload Swiss, champ tc en m/s/°C, bloc
+  // COEFS_TEMPERATURE de scripts/import_catalog.js, 2026-12-11), sinon le défaut générique de Litz, 1,8 fps/°C. Avant,
+  // toutes les poudres recevaient 1,8 fps/°C (0,55 m/s/°C), alors que Reload Swiss publie de 0,20 (RS76, RS80) à 0,90 (RS62).
+  const sT=pw.tc>0 ? pw.tc/0.3048 : 1.8;               // fps/°C, unité de tempCorrect
   let tempApplied=false, tempV=false, vPredT=vPred;    // vPredT : vitesse prédite à la température saisie (alerte de surpression)
   if(isFinite(opt.Tc) && opt.Tc!==21){
-    vPredT=VelocityModel.tempCorrect(vPred,opt.Tc-21);
+    vPredT=VelocityModel.tempCorrect(vPred,opt.Tc-21,sT);
     Pmax*=Math.pow(vPredT/vPred,kTempP(loi,cart.type)); tempApplied=true;
   }
-  if(T0v!=null && isFinite(opt.Tc) && opt.Tc!==T0v){ vUser=VelocityModel.tempCorrect(vUser,opt.Tc-T0v); tempV=true; }
-  return {v0:vUser,vRef,vPred:vPredT,Pmax,eta_p,fill,pct:cart.pmax_cip_bar?Pmax/cart.pmax_cip_bar*100:null,mode,base,tempApplied,tempV,T0v,deuxPentes,plancherAncres,plafondLimite,froidMax,froidRel,loi,win:(deuxPentes||plafondLimite)?win:null};
+  if(T0v!=null && isFinite(opt.Tc) && opt.Tc!==T0v){ vUser=VelocityModel.tempCorrect(vUser,opt.Tc-T0v,sT); tempV=true; }
+  return {v0:vUser,vRef,vPred:vPredT,tcFab:pw.tc>0?{tc:pw.tc,cart:pw.tc_cart}:null,Pmax,eta_p,fill,pct:cart.pmax_cip_bar?Pmax/cart.pmax_cip_bar*100:null,mode,base,tempApplied,tempV,T0v,deuxPentes,plancherAncres,plafondLimite,froidMax,froidRel,loi,win:(deuxPentes||plafondLimite)?win:null};
 }
 // --- unité de masse du ladder (gr <-> g) ---
 const ladToGr=(v)=> LADUNIT==='g' ? v/GR_G : v;           // saisie (LADUNIT) -> grains
@@ -1017,8 +1022,13 @@ function calc(){
                : tempApplied ? T('Pression ajustée','Pressure adjusted') : T('Vitesse ajustée','Velocity adjusted');
     const vTxt = r.mode==='mesure' ? T(' ; vitesse mesurée, non ajustée',' ; measured velocity, not adjusted')
                : r.tempV&&ref!=='21' ? T(' ; vitesse ajustée depuis la température de l\'échelle, '+ref+' °C',' ; velocity adjusted from the ladder temperature, '+ref+' °C') : '';
-    w=T(quoi+' à '+Tc.toFixed(0)+' °C (réf. 21 °C)'+vTxt+' : vitesse par la sensibilité générique de Litz, ~1,8 fps/°C, qui varie selon la poudre ; pression comme pour la variation de charge équivalente (hypothèse, P ∝ v^'+kP+'). ',
-        quoi+' to '+Tc.toFixed(0)+' °C (ref. 21 °C)'+vTxt+': velocity by Litz\'s generic sensitivity, ~1.8 fps/°C, which varies with the powder; pressure as for the equivalent change of charge (an assumption, P ∝ v^'+kP+'). ')+w;
+    const sens = r.tcFab
+      ? T('vitesse par le coefficient que publie Reload Swiss pour cette poudre, '+nf(r.tcFab.tc,2)+' m/s/°C, mesuré en '+r.tcFab.cart+' (ailleurs, ordre de grandeur)',
+          'velocity by the coefficient Reload Swiss publishes for this powder, '+nf(r.tcFab.tc,2)+' m/s/°C, measured in '+r.tcFab.cart.replace(/(\d),(\d)/g,'$1.$2')+' (elsewhere, an order of magnitude)')
+      : T('vitesse par la sensibilité générique de Litz, ~1,8 fps/°C, qui varie selon la poudre',
+          'velocity by Litz\'s generic sensitivity, ~1.8 fps/°C, which varies with the powder');
+    w=T(quoi+' à '+Tc.toFixed(0)+' °C (réf. 21 °C)'+vTxt+' : '+sens+' ; pression comme pour la variation de charge équivalente (hypothèse, P ∝ v^'+kP+'). ',
+        quoi+' to '+Tc.toFixed(0)+' °C (ref. 21 °C)'+vTxt+': '+sens+'; pressure as for the equivalent change of charge (an assumption, P ∝ v^'+kP+'). ')+w;
   }
   const bRatio=travel/refTravel;
   if(bRatio<0.6||bRatio>1.7) w=T('⚠ Canon très éloigné de la longueur de référence ('+nf(frMm(refBbl_mm,U.bbl.cur),U.bbl.cur==='in'?1:0)+' '+U.bbl.cur+') : mise à l\'échelle de v₀ extrapolée ('+loiFr+'), à confirmer au chronographe. ','⚠ Barrel far from the reference length ('+nf(frMm(refBbl_mm,U.bbl.cur),U.bbl.cur==='in'?1:0)+' '+U.bbl.cur+'): v₀ scaling extrapolated ('+loiEn+'), confirm with a chronograph. ')+w;
